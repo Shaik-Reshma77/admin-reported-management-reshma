@@ -1,64 +1,59 @@
-from flask_restx import Namespace, Resource
-from models.report import Report
-from extensions import db
-from flask import request
+# src/routes/reports.py
+from fastapi import APIRouter, HTTPException, Depends
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.future import select
+from ..models.report import Report
+from ..extensions import SessionLocal
 
-api = Namespace("reports", description="Reports operations")
+router = APIRouter()
 
-@api.route("/")
-class ReportList(Resource):
+# Dependency to get async DB session
+async def get_db():
+    async with SessionLocal() as session:
+        yield session
 
-    def get(self):
-        try:
-            reports = Report.query.all()
-            return [r.to_dict() for r in reports]
-        except Exception as e:
-            print(e)
-            return {"error": str(e)}, 500
+# Get all reports
+@router.get("/", response_model=list[dict])
+async def get_reports(db: AsyncSession = Depends(get_db)):
+    result = await db.execute(select(Report))
+    reports = result.scalars().all()
+    return [r.to_dict() for r in reports]
 
-    def post(self):
-        try:
-            data = request.json
+# Get single report by ID
+@router.get("/{report_id}", response_model=dict)
+async def get_report(report_id: int, db: AsyncSession = Depends(get_db)):
+    result = await db.get(Report, report_id)
+    if not result:
+        raise HTTPException(status_code=404, detail="Report not found")
+    return result.to_dict()
 
-            report = Report(
-                title=data["title"],
-                reporter=data["reporter"],
-                reported_user=data["reported_user"],
-                status=data.get("status", "PENDING"),
-                priority=data.get("priority", "MEDIUM"),
-                category=data.get("category"),
-                content=data.get("content"),
-            )
+# Create new report
+@router.post("/", response_model=dict)
+async def create_report(report: dict, db: AsyncSession = Depends(get_db)):
+    new_report = Report(**report)
+    db.add(new_report)
+    await db.commit()
+    await db.refresh(new_report)
+    return new_report.to_dict()
 
-            db.session.add(report)
-            db.session.commit()
+# Update report
+@router.put("/{report_id}", response_model=dict)
+async def update_report(report_id: int, data: dict, db: AsyncSession = Depends(get_db)):
+    report = await db.get(Report, report_id)
+    if not report:
+        raise HTTPException(status_code=404, detail="Report not found")
+    for key, value in data.items():
+        setattr(report, key, value)
+    await db.commit()
+    await db.refresh(report)
+    return report.to_dict()
 
-            return report.to_dict(), 201
-
-        except Exception as e:
-            print(e)
-            return {"error": str(e)}, 500
-
-
-@api.route("/<int:id>")
-class ReportDetail(Resource):
-
-    def get(self, id):
-        report = Report.query.get_or_404(id)
-        return report.to_dict()
-
-    def put(self, id):
-        data = request.json
-        report = Report.query.get_or_404(id)
-
-        report.title = data.get("title", report.title)
-        report.status = data.get("status", report.status)
-
-        db.session.commit()
-        return report.to_dict()
-
-    def delete(self, id):
-        report = Report.query.get_or_404(id)
-        db.session.delete(report)
-        db.session.commit()
-        return {"message": "Deleted"}
+# Delete report
+@router.delete("/{report_id}")
+async def delete_report(report_id: int, db: AsyncSession = Depends(get_db)):
+    report = await db.get(Report, report_id)
+    if not report:
+        raise HTTPException(status_code=404, detail="Report not found")
+    await db.delete(report)
+    await db.commit()
+    return {"message": "Report deleted"}

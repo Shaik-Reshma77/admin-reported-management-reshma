@@ -25,18 +25,15 @@ export default function Dashboard({ stats }) {
           initial={{ opacity: 0, y: 40 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: i * 0.2 }}
-          className={`p-6 rounded-2xl text-white shadow-lg bg-gradient-to-r ${gradients[i]} relative overflow-hidden`}
+          className={`p-6 rounded-2xl text-white shadow-lg bg-gradient-to-r ${gradients[i]}`}
         >
-          {/* Glow effect */}
-          <div className="absolute -top-10 -right-10 w-32 h-32 bg-white opacity-20 rounded-full blur-2xl"></div>
-
           <div className="flex justify-between items-center">
             <div>
               <p className="text-sm opacity-80">{s.title}</p>
               <h2 className="text-3xl font-bold">{s.value}</h2>
             </div>
 
-            <div className="bg-white/20 p-3 rounded-xl backdrop-blur">
+            <div className="bg-white/20 p-3 rounded-xl">
               {icons[i]}
             </div>
           </div>
